@@ -1,0 +1,5 @@
+Asha Sample
+Skills: Python, Pandas, SQL, Streamlit
+Project: Student Performance Prediction
+- Cleaned data with Pandas and trained a scikit-learn model
+Experience: Fresher
