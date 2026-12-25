@@ -17,10 +17,10 @@ def fake_client(reply=None, error=None):
 
     return SimpleNamespace(interactions=SimpleNamespace(create=create))
 
-
 def test_praise_that_contradicts_the_answer_is_removed():
     reply = json.dumps({
         "verdict": "Partly correct",
+        "topic": "Lists",
         "correct": [
             {"point": "Lists can change", "quote": "a list can be changed"},
             {"point": "Mentioned speed", "quote": "tuples are faster"},
@@ -28,6 +28,9 @@ def test_praise_that_contradicts_the_answer_is_removed():
         "missing": [],
         "improved_answer": "...",
     })
+    feedback = evaluate_answer("List vs tuple?", "A list can be changed.", RESUME, fake_client(reply))
+    assert [p.point for p in feedback.correct] == ["Lists can change"]
+
     feedback = evaluate_answer("List vs tuple?", "A list can be changed.", RESUME, fake_client(reply))
     assert [p.point for p in feedback.correct] == ["Lists can change"]
 

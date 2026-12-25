@@ -5,6 +5,7 @@ from src.feedback import FeedbackError, evaluate_answer
 from src.pdf_reader import PDFError, extract_text
 from src.privacy import redact
 from src.questions import QuestionError, generate_questions
+from src.report import build_report
 
 st.title("AI Interview Preparation Assistant")
 
@@ -83,3 +84,22 @@ if uploaded is not None:
                             st.write("Nothing important.")
                         st.write("**A better answer**")
                         st.write(result.improved_answer)
+                        st.divider()
+                        st.subheader("Practice report")
+                        report = build_report(len(questions), saved["feedback"])
+                        if report["score"] is None:
+                            st.write("Get feedback on at least one answer to see your report.")
+                        else:
+                            st.write(f"**Answers checked:** {report['answered']} of {report['total']}")
+                            st.write(f"**Practice score:** {report['score']}%")
+                            st.caption("This is practice feedback, not a prediction of hiring.")
+                            for title, items in [
+                                ("Strengths", report["strengths"]),
+                                ("Areas to improve", report["improve"]),
+                                ("Topics to revise", report["revise"]),
+                            ]:
+                                st.write(f"**{title}**")
+                                for line in items:
+                                    st.write(f"- {line}")
+                                if not items:
+                                    st.write("Nothing to show yet.")
