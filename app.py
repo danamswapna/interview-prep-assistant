@@ -6,6 +6,31 @@ from src.pdf_reader import PDFError, extract_text
 from src.privacy import redact
 from src.questions import QuestionError, generate_questions
 from src.report import build_report
+from src.matcher import MatchError, match_job
+
+def show_job_match(text, job):
+    if st.button("Check job match"):
+        st.session_state.pop("match", None)
+        try:
+            with st.spinner("Comparing..."):
+                st.session_state.match = ((text, job), match_job(text, redact(job)))
+        except MatchError as error:
+            st.error(str(error))
+
+    saved = st.session_state.get("match")
+    if saved and saved[0] == (text, job):
+        matched, not_mentioned = saved[1]
+        st.subheader("Job match")
+        st.write("**Shown in your resume**")
+        for item in matched:
+            st.write(f"- {item.skill}: {item.resume_quote}")
+        if not matched:
+            st.write("None found.")
+        st.write("**Not mentioned in your resume**")
+        for item in not_mentioned:
+            st.write(f"- {item.skill}")
+        if not not_mentioned:
+            st.write("None found.")
 
 st.title("AI Interview Preparation Assistant")
 
@@ -27,6 +52,7 @@ if uploaded is not None:
         difficulty = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"])
         job = st.text_area("Job description (optional)")
         inputs = (text, role, difficulty, job)
+        show_job_match(text, job)
 
         if st.button("Generate questions"):
             st.session_state.pop("result", None)
