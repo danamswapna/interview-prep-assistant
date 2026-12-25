@@ -40,7 +40,7 @@ class FeedbackError(Exception):
     """A problem we can explain to the user."""
 
 
-def evaluate_answer(question, answer, resume, client=None):
+def evaluate_answer(question, answer, resume, client=None, reference=None):
     if not answer.strip():
         raise FeedbackError("Type an answer first.")
     details = (
@@ -48,6 +48,8 @@ def evaluate_answer(question, answer, resume, client=None):
         f"\nQuestion: {question}"
         f"\nCandidate's answer: {answer}"
     )
+    if reference:
+        details += f"\nVerified reference, use it to judge accuracy: {reference}"
     try:
         if client is None:
             load_dotenv()
@@ -64,7 +66,6 @@ def evaluate_answer(question, answer, resume, client=None):
         feedback = Feedback.model_validate_json(interaction.output_text)
     except Exception as error:
         raise FeedbackError("Could not get feedback. Please try again.") from error
-    # Keep praise only when the quoted words really are in the answer.
     source = clean(answer)
     feedback.correct = [p for p in feedback.correct if clean(p.quote) and clean(p.quote) in source]
     return feedback

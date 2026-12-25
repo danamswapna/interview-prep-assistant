@@ -2,11 +2,26 @@ import streamlit as st
 
 from src.analyzer import AnalysisError, analyze_resume
 from src.feedback import FeedbackError, evaluate_answer
+from src.matcher import MatchError, match_job
 from src.pdf_reader import PDFError, extract_text
 from src.privacy import redact
 from src.questions import QuestionError, generate_questions
 from src.report import build_report
-from src.matcher import MatchError, match_job
+from src.retriever import best_match, build_index
+
+
+@st.cache_resource
+def get_index():
+    return build_index()
+
+
+def find_reference(question):
+    try:
+        return best_match(get_index(), question)
+    except Exception:
+        st.caption("Reference search is unavailable. Feedback will have no source.")
+        return None
+
 
 def show_job_match(text, job):
     if st.button("Check job match"):
@@ -31,6 +46,77 @@ def show_job_match(text, job):
             st.write(f"- {item.skill}")
         if not not_mentioned:
             st.write("None found.")
+
+
+def show_question(saved, number, item):
+    st.write(f"**{item.category}:** {item.question}")
+    key = f"{saved['id']}_{number}"
+    answer = st.text_area("Your answer", key=f"answer_{key}")
+
+    if st.button("Get feedback", key=f"button_{key}"):
+        saved["feedback"].pop(number, None)
+        try:
+            with st.spinner("Checking your answer..."):
+                reference = find_reference(item.question)
+                result = evaluate_answer(
+                    item.question,
+                    redact(answer),
+                    saved["resume"],
+                    reference=reference["explanation"] if reference else None,
+                )
+            saved["sources"][number] = reference
+            saved["feedback"][number] = (answer, result)
+        except FeedbackError as error:
+            st.error(str(error))
+
+    if number not in saved["feedback"] or saved["feedback"][number][0] != answer:
+        return
+
+    result = saved["feedback"][number][1]
+    st.write(f"**Result:** {result.verdict}")
+    st.write("**What you got right**")
+    for point in result.correct:
+        st.write(f"- {point.point}")
+    if not result.correct:
+        st.write("No clear correct points found.")
+    st.write("**What was missing**")
+    for point in result.missing:
+        st.write(f"- {point}")
+    if not result.missing:
+        st.write("Nothing important.")
+    st.write("**A better answer**")
+    st.write(result.improved_answer)
+
+    source = saved["sources"].get(number)
+    if source:
+        st.write(f"**Reference used:** {source['explanation']}")
+        st.write(f"[Read more]({source['source']})")
+    else:
+        st.caption("No matching reference. This feedback uses only the AI's own knowledge.")
+
+
+def show_report(total, feedback):
+    st.divider()
+    st.subheader("Practice report")
+    report = build_report(total, feedback)
+    if report["score"] is None:
+        st.write("Get feedback on at least one answer to see your report.")
+        return
+
+    st.write(f"**Answers checked:** {report['answered']} of {report['total']}")
+    st.write(f"**Practice score:** {report['score']}%")
+    st.caption("This is practice feedback, not a prediction of hiring.")
+    for title, items in [
+        ("Strengths", report["strengths"]),
+        ("Areas to improve", report["improve"]),
+        ("Topics to revise", report["revise"]),
+    ]:
+        st.write(f"**{title}**")
+        for line in items:
+            st.write(f"- {line}")
+        if not items:
+            st.write("Nothing to show yet.")
+
 
 st.title("AI Interview Preparation Assistant")
 
@@ -70,6 +156,7 @@ if uploaded is not None:
                         "resume": resume,
                         "questions": questions,
                         "feedback": {},
+                        "sources": {},
                     }
             except (AnalysisError, QuestionError) as error:
                 st.error(str(error))
@@ -82,50 +169,6 @@ if uploaded is not None:
 
             for number, (tab, item) in enumerate(zip(tabs, questions)):
                 with tab:
-                    st.write(f"**{item.category}:** {item.question}")
-                    key = f"{saved['id']}_{number}"
-                    answer = st.text_area("Your answer", key=f"answer_{key}")
+                    show_question(saved, number, item)
 
-                    if st.button("Get feedback", key=f"button_{key}"):
-                        saved["feedback"].pop(number, None)
-                        try:
-                            with st.spinner("Checking your answer..."):
-                                result = evaluate_answer(item.question, redact(answer), saved["resume"])
-                            saved["feedback"][number] = (answer, result)
-                        except FeedbackError as error:
-                            st.error(str(error))
-
-                    if number in saved["feedback"] and saved["feedback"][number][0] == answer:
-                        result = saved["feedback"][number][1]
-                        st.write(f"**Result:** {result.verdict}")
-                        st.write("**What you got right**")
-                        for point in result.correct:
-                            st.write(f"- {point.point}")
-                        if not result.correct:
-                            st.write("No clear correct points found.")
-                        st.write("**What was missing**")
-                        for point in result.missing:
-                            st.write(f"- {point}")
-                        if not result.missing:
-                            st.write("Nothing important.")
-                        st.write("**A better answer**")
-                        st.write(result.improved_answer)
-                        st.divider()
-                        st.subheader("Practice report")
-                        report = build_report(len(questions), saved["feedback"])
-                        if report["score"] is None:
-                            st.write("Get feedback on at least one answer to see your report.")
-                        else:
-                            st.write(f"**Answers checked:** {report['answered']} of {report['total']}")
-                            st.write(f"**Practice score:** {report['score']}%")
-                            st.caption("This is practice feedback, not a prediction of hiring.")
-                            for title, items in [
-                                ("Strengths", report["strengths"]),
-                                ("Areas to improve", report["improve"]),
-                                ("Topics to revise", report["revise"]),
-                            ]:
-                                st.write(f"**{title}**")
-                                for line in items:
-                                    st.write(f"- {line}")
-                                if not items:
-                                    st.write("Nothing to show yet.")
+            show_report(len(questions), saved["feedback"])

@@ -4,3 +4,5 @@ pytest
 google-genai
 python-dotenv
 pydantic
+chromadb
+tokenizers<1
