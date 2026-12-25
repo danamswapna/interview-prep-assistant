@@ -15,6 +15,9 @@ from src.retriever import best_match, build_index
 
 
 @st.cache_resource
+@st.cache_data(show_spinner="Checking your document...")
+def check_resume(text):
+    return analyze_resume(text)
 def get_index():
     return build_index()
 
@@ -123,7 +126,11 @@ def show_report(total, feedback):
 
 
 st.title("AI Interview Preparation Assistant")
-st.warning("Demo project: please upload a sample or anonymized resume. Text is sent to Google's AI.")
+st.info(
+    "Demo project: please use a sample or anonymized resume. "
+    "Resume text is sent to Google's AI. Emails, links and phone numbers "
+    "are hidden first, but names are not."
+)
 
 uploaded = st.file_uploader("Upload your resume (PDF)", type="pdf")
 
@@ -132,6 +139,15 @@ if uploaded is not None:
         text = extract_text(uploaded)
     except PDFError as error:
         st.error(str(error))
+    try:
+        resume = check_resume(redact(text))
+    except AnalysisError as error:
+        st.error(str(error))
+        st.stop()
+
+    if not resume.is_resume or (not resume.skills and not resume.projects):
+        st.error("Please upload a resume. This PDF doesn't look like one.")
+        st.stop()
     else:
         st.success("Resume read successfully.")
         st.caption("Your resume text and answers go to Google's AI. Emails, phone numbers and links are hidden first; your name may not be.")

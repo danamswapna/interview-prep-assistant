@@ -1,12 +1,13 @@
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 MODEL = "gemini-3.5-flash-lite"
 
-PROMPT ="""Extract information from the resume below.
+PROMPT = """Extract information from the resume below.
 Rules:
+- Set is_resume to true only if the document is one person's resume or CV. Study notes, books, job descriptions, bills and articles are not resumes, even if they mention skills.
 - Use only what is written in the resume. Never guess or add skills.
 - For each skill, copy the exact line that mentions it into "evidence".
 - If there are no projects or experience, return an empty list.
@@ -29,9 +30,15 @@ class Project(BaseModel):
 
 
 class Resume(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"required": ["is_resume", "skills", "projects", "experience"]}
+    )
+
+    is_resume: bool = True
     skills: list[Skill]
     projects: list[Project]
     experience: list[str]
+
 
 def remove_duplicates(skills):
     unique = {}
