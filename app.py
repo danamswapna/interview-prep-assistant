@@ -1,7 +1,6 @@
 import streamlit as st
 import streamlit as st
 
-st.write("Starting...")
 
 from src.analyzer import AnalysisError, analyze_resume
 
@@ -124,6 +123,7 @@ def show_report(total, feedback):
 
 
 st.title("AI Interview Preparation Assistant")
+st.warning("Demo project: please upload a sample or anonymized resume. Text is sent to Google's AI.")
 
 uploaded = st.file_uploader("Upload your resume (PDF)", type="pdf")
 
