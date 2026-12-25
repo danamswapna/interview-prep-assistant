@@ -1,9 +1,11 @@
-import chromadb
-
 from src.question_bank import load_bank
+
 MIN_SCORE = 0.25
 
+
 def build_index(entries=None):
+    import chromadb  # loaded only when first needed, so the page appears sooner
+
     entries = entries or load_bank()
     client = chromadb.EphemeralClient()
     collection = client.get_or_create_collection(
@@ -23,6 +25,7 @@ def search(collection, query, count=2):
         (entry, round(1 - distance, 2))
         for entry, distance in zip(found["metadatas"][0], found["distances"][0])
     ]
+
 
 def best_match(collection, query):
     entry, score = search(collection, query, count=1)[0]
