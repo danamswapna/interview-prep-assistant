@@ -28,13 +28,18 @@ if uploaded is not None:
 
         if st.button("Generate questions"):
             st.session_state.pop("result", None)
+            asked = st.session_state.setdefault("asked", [])
             try:
                 with st.spinner("Preparing your questions..."):
                     resume = analyze_resume(text)
-                    questions = generate_questions(resume, role, difficulty, redact(job))
+                    questions = generate_questions(
+                        resume, role, difficulty, redact(job), avoid=asked[-20:]
+                    )
+                    asked.extend(item.question for item in questions)
                     st.session_state.result = (inputs, questions)
             except (AnalysisError, QuestionError) as error:
                 st.error(str(error))
+                
 
         saved = st.session_state.get("result")
         if saved and saved[0] == inputs:
