@@ -1,0 +1,58 @@
+[
+  {
+    "id": "py-list-tuple",
+    "topic": "Python",
+    "question": "What is the difference between a list and a tuple?",
+    "explanation": "A list is mutable: items can be added, removed or changed. A tuple is immutable. Tuples of hashable items can be dictionary keys; lists cannot.",
+    "source": "https://docs.python.org/3/tutorial/datastructures.html"
+  },
+  {
+    "id": "py-dict-comprehension",
+    "topic": "Python",
+    "question": "How do you swap the keys and values of a dictionary?",
+    "explanation": "Use {value: key for key, value in d.items()}. The values must be hashable. If two keys share a value, the later one overwrites the earlier one.",
+    "source": "https://docs.python.org/3/tutorial/datastructures.html"
+  },
+  {
+    "id": "py-decorator",
+    "topic": "Python",
+    "question": "What is a decorator?",
+    "explanation": "A decorator is a function that takes a function and returns a new or modified one. It is applied with @name above a definition. Common uses are logging and timing.",
+    "source": "https://docs.python.org/3/glossary.html"
+  },
+  {
+    "id": "py-exceptions",
+    "topic": "Python",
+    "question": "How do you handle exceptions in Python?",
+    "explanation": "Put risky code in try and handle specific errors in except. The else block runs when no error occurred, and finally always runs.",
+    "source": "https://docs.python.org/3/tutorial/errors.html"
+  },
+  {
+    "id": "oop-inheritance",
+    "topic": "OOP",
+    "question": "What are inheritance and method overriding?",
+    "explanation": "Inheritance lets a child class reuse the attributes and methods of a parent class. Overriding means the child defines a method with the same name to change its behaviour.",
+    "source": "https://docs.python.org/3/tutorial/classes.html"
+  },
+  {
+    "id": "ml-leakage",
+    "topic": "Machine Learning",
+    "question": "What is data leakage during preprocessing?",
+    "explanation": "Leakage happens when information from the test data influences training. Split the data first, fit preprocessing on the training set only, then apply it to the test set. A pipeline helps.",
+    "source": "https://scikit-learn.org/stable/common_pitfalls.html"
+  },
+  {
+    "id": "ml-cross-validation",
+    "topic": "Machine Learning",
+    "question": "What is cross-validation and why is it used?",
+    "explanation": "In k-fold cross-validation the training data is split into k parts. The model trains on k-1 parts and is checked on the remaining one, k times. It gives a more reliable estimate and helps detect overfitting.",
+    "source": "https://scikit-learn.org/stable/modules/cross_validation.html"
+  },
+  {
+    "id": "pandas-missing",
+    "topic": "Pandas",
+    "question": "How do you handle missing values in Pandas?",
+    "explanation": "Find them with isna(), remove them with dropna() or fill them with fillna(). The choice depends on how much is missing and why. For models, calculate fill values from training data only.",
+    "source": "https://pandas.pydata.org/docs/user_guide/missing_data.html"
+  }
+]
