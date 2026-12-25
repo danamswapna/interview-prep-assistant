@@ -1,6 +1,7 @@
 import streamlit as st
 
 from src.analyzer import AnalysisError, analyze_resume
+from src.feedback import FeedbackError, evaluate_answer
 from src.pdf_reader import PDFError, extract_text
 from src.privacy import redact
 from src.questions import QuestionError, generate_questions
@@ -16,7 +17,7 @@ if uploaded is not None:
         st.error(str(error))
     else:
         st.success("Resume read successfully.")
-        st.caption("Your resume text goes to Google's AI. Emails, phone numbers and links are hidden first; your name may not be.")
+        st.caption("Your resume text and answers go to Google's AI. Emails, phone numbers and links are hidden first; your name may not be.")
 
         with st.expander("View or edit the text that will be sent"):
             text = st.text_area("Resume text", redact(text), height=300)
@@ -36,13 +37,49 @@ if uploaded is not None:
                         resume, role, difficulty, redact(job), avoid=asked[-20:]
                     )
                     asked.extend(item.question for item in questions)
-                    st.session_state.result = (inputs, questions)
+                    st.session_state.result = {
+                        "id": len(asked),
+                        "inputs": inputs,
+                        "resume": resume,
+                        "questions": questions,
+                        "feedback": {},
+                    }
             except (AnalysisError, QuestionError) as error:
                 st.error(str(error))
-                
 
         saved = st.session_state.get("result")
-        if saved and saved[0] == inputs:
-            st.subheader("Your interview questions")
-            for number, item in enumerate(saved[1], start=1):
-                st.write(f"**{number}. {item.category}:** {item.question}")
+        if saved and saved["inputs"] == inputs:
+            st.subheader("Mock interview")
+            questions = saved["questions"]
+            tabs = st.tabs([f"Question {n}" for n in range(1, len(questions) + 1)])
+
+            for number, (tab, item) in enumerate(zip(tabs, questions)):
+                with tab:
+                    st.write(f"**{item.category}:** {item.question}")
+                    key = f"{saved['id']}_{number}"
+                    answer = st.text_area("Your answer", key=f"answer_{key}")
+
+                    if st.button("Get feedback", key=f"button_{key}"):
+                        saved["feedback"].pop(number, None)
+                        try:
+                            with st.spinner("Checking your answer..."):
+                                result = evaluate_answer(item.question, redact(answer), saved["resume"])
+                            saved["feedback"][number] = (answer, result)
+                        except FeedbackError as error:
+                            st.error(str(error))
+
+                    if number in saved["feedback"] and saved["feedback"][number][0] == answer:
+                        result = saved["feedback"][number][1]
+                        st.write(f"**Result:** {result.verdict}")
+                        st.write("**What you got right**")
+                        for point in result.correct:
+                            st.write(f"- {point.point}")
+                        if not result.correct:
+                            st.write("No clear correct points found.")
+                        st.write("**What was missing**")
+                        for point in result.missing:
+                            st.write(f"- {point}")
+                        if not result.missing:
+                            st.write("Nothing important.")
+                        st.write("**A better answer**")
+                        st.write(result.improved_answer)
