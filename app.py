@@ -1,4 +1,9 @@
 import streamlit as st
+import streamlit as st
+
+st.write("Starting...")
+
+from src.analyzer import AnalysisError, analyze_resume
 
 from src.analyzer import AnalysisError, analyze_resume
 from src.feedback import FeedbackError, evaluate_answer
