@@ -1,8 +1,4 @@
 import streamlit as st
-import streamlit as st
-
-
-from src.analyzer import AnalysisError, analyze_resume
 
 from src.analyzer import AnalysisError, analyze_resume
 from src.feedback import FeedbackError, evaluate_answer
@@ -14,10 +10,12 @@ from src.report import build_report
 from src.retriever import best_match, build_index
 
 
-@st.cache_resource
 @st.cache_data(show_spinner="Checking your document...")
 def check_resume(text):
     return analyze_resume(text)
+
+
+@st.cache_resource
 def get_index():
     return build_index()
 
@@ -35,7 +33,7 @@ def show_job_match(text, job):
         st.session_state.pop("match", None)
         try:
             with st.spinner("Comparing..."):
-                st.session_state.match = ((text, job), match_job(text, redact(job)))
+                st.session_state.match = ((text, job), match_job(redact(text), redact(job)))
         except MatchError as error:
             st.error(str(error))
 
@@ -139,6 +137,8 @@ if uploaded is not None:
         text = extract_text(uploaded)
     except PDFError as error:
         st.error(str(error))
+        st.stop()
+
     try:
         resume = check_resume(redact(text))
     except AnalysisError as error:
@@ -148,48 +148,51 @@ if uploaded is not None:
     if not resume.is_resume or (not resume.skills and not resume.projects):
         st.error("Please upload a resume. This PDF doesn't look like one.")
         st.stop()
-    else:
-        st.success("Resume read successfully.")
-        st.caption("Your resume text and answers go to Google's AI. Emails, phone numbers and links are hidden first; your name may not be.")
 
-        with st.expander("View or edit the text that will be sent"):
-            text = st.text_area("Resume text", redact(text), height=300)
+    st.success("Resume read successfully.")
+    st.caption(
+        "Your resume text and answers go to Google's AI. "
+        "Emails, phone numbers and links are hidden first; your name may not be."
+    )
 
-        role = st.text_input("Role you are applying for", "Python Developer")
-        difficulty = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"])
-        job = st.text_area("Job description (optional)")
-        inputs = (text, role, difficulty, job)
-        show_job_match(text, job)
+    with st.expander("View or edit the text that will be sent"):
+        text = st.text_area("Resume text", redact(text), height=300)
 
-        if st.button("Generate questions"):
-            st.session_state.pop("result", None)
-            asked = st.session_state.setdefault("asked", [])
-            try:
-                with st.spinner("Preparing your questions..."):
-                    resume = analyze_resume(text)
-                    questions = generate_questions(
-                        resume, role, difficulty, redact(job), avoid=asked[-20:]
-                    )
-                    asked.extend(item.question for item in questions)
-                    st.session_state.result = {
-                        "id": len(asked),
-                        "inputs": inputs,
-                        "resume": resume,
-                        "questions": questions,
-                        "feedback": {},
-                        "sources": {},
-                    }
-            except (AnalysisError, QuestionError) as error:
-                st.error(str(error))
+    role = st.text_input("Role you are applying for", "Python Developer")
+    difficulty = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"])
+    job = st.text_area("Job description (optional)")
+    inputs = (text, role, difficulty, job)
+    show_job_match(text, job)
 
-        saved = st.session_state.get("result")
-        if saved and saved["inputs"] == inputs:
-            st.subheader("Mock interview")
-            questions = saved["questions"]
-            tabs = st.tabs([f"Question {n}" for n in range(1, len(questions) + 1)])
+    if st.button("Generate questions"):
+        st.session_state.pop("result", None)
+        asked = st.session_state.setdefault("asked", [])
+        try:
+            with st.spinner("Preparing your questions..."):
+                resume = check_resume(redact(text))
+                questions = generate_questions(
+                    resume, role, difficulty, redact(job), avoid=asked[-20:]
+                )
+                asked.extend(item.question for item in questions)
+                st.session_state.result = {
+                    "id": len(asked),
+                    "inputs": inputs,
+                    "resume": resume,
+                    "questions": questions,
+                    "feedback": {},
+                    "sources": {},
+                }
+        except (AnalysisError, QuestionError) as error:
+            st.error(str(error))
 
-            for number, (tab, item) in enumerate(zip(tabs, questions)):
-                with tab:
-                    show_question(saved, number, item)
+    saved = st.session_state.get("result")
+    if saved and saved["inputs"] == inputs:
+        st.subheader("Mock interview")
+        questions = saved["questions"]
+        tabs = st.tabs([f"Question {n}" for n in range(1, len(questions) + 1)])
 
-            show_report(len(questions), saved["feedback"])
+        for number, (tab, item) in enumerate(zip(tabs, questions)):
+            with tab:
+                show_question(saved, number, item)
+
+        show_report(len(questions), saved["feedback"])
